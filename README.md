@@ -661,7 +661,7 @@ Part constructors:
 - `TextPart(s)` — plain text. Multiple text parts are concatenated for legacy `Content` field.
 - `ImageURLPart(url)` — remote image.
 - `ImagePart(mime, data)` — inline bytes (base64 on the wire).
-- `FilePart(name, mime, data)` — documents (PDF, CSV).
+- `FilePart(name, mime, data)` — documents (PDF, CSV). On Anthropic, use `application/pdf` for an inline PDF.
 - `AudioPart(mime, data)` — audio inputs (gpt-4o-audio, Gemini).
 
 Each provider's Translator emits the right native shape — OpenAI content

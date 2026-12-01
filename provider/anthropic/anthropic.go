@@ -1160,11 +1160,7 @@ func markCache(msgs []anthropic.MessageParam, ref blockRef) {
 	*msgs[ref.msg].Content[ref.block].GetCacheControl() = anthropic.NewCacheControlEphemeralParam()
 }
 
-// buildUserBlocks maps a universal user message to Anthropic content blocks.
-// Pure-text messages produce a single text block; multi-modal messages emit
-// text + image blocks in order. Inline images use the Base64 source variant
-// (mime-type-aware) and remote URLs use the URL source variant introduced
-// in the 2024-10-22 SDK.
+// buildUserBlocks preserves the order of supported text, image, and PDF parts.
 func buildUserBlocks(msg message.Message) []anthropic.ContentBlockParamUnion {
 	if len(msg.Parts) == 0 {
 		return []anthropic.ContentBlockParamUnion{anthropic.NewTextBlock(msg.Content)}
@@ -1184,8 +1180,14 @@ func buildUserBlocks(msg message.Message) []anthropic.ContentBlockParamUnion {
 			blocks = append(blocks, anthropic.NewImageBlockBase64(
 				p.MimeType, base64.StdEncoding.EncodeToString(p.Data),
 			))
-			// PartFile / PartAudio: not supported by Anthropic content blocks
-			// today; skip silently rather than reject the whole message.
+		case message.PartFile:
+			if p.MimeType == "application/pdf" {
+				block := anthropic.NewDocumentBlock(anthropic.Base64PDFSourceParam{Data: base64.StdEncoding.EncodeToString(p.Data)})
+				if p.Name != "" {
+					block.OfDocument.Title = anthropic.String(p.Name)
+				}
+				blocks = append(blocks, block)
+			}
 		}
 	}
 	if len(blocks) == 0 {
