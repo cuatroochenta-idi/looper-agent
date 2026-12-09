@@ -146,9 +146,9 @@ import (
     "github.com/cuatroochenta-idi/looper-agent/provider/google"
 )
 
-openai.NewProvider(apiKey, openai.WithModel("gpt-4o-mini"))
-anthropic.NewProvider(apiKey, anthropic.WithModel("claude-opus-5"))
-google.NewProvider(apiKey, google.WithModel("gemini-flash-latest"))
+openai.NewProvider(apiKey, openai.WithModel("gpt-6.2-sol"))
+anthropic.NewProvider(apiKey, anthropic.WithModel("claude-sonnet-5-5"))
+google.NewProvider(apiKey, google.WithModel("gemini-4-hydrogen"))
 ```
 
 Common per-provider options: `WithModel`, `WithMaxTokens`, `WithTemperature`.
@@ -158,8 +158,10 @@ Common per-provider options: `WithModel`, `WithMaxTokens`, `WithTemperature`.
 | Option | Provider | Effect |
 |--------|----------|--------|
 | `WithCacheBreakpoints("system", "tools")` | anthropic | Real `cache_control` markers on the last system block + last tool definition. Hit rate visible via `res.Cost.CachedTokens`. |
-| `WithThinkingBudget(n)` / `WithIncludeThoughts(b)` | anthropic, google | Extended-thinking config. Gemini caveat: budget covers both hidden reasoning AND visible tokens — use `WithThinkingBudget(0)` if you're capping output and want all of it to be visible. On Anthropic the budget is mapped onto `effort` for models that dropped `budget_tokens` (see below). |
-| `WithEffort(level)` | anthropic | Sets `output_config.effort` — the replacement for a thinking budget on Claude Opus 4.7+. Accepts the full ladder including `xhigh` / `max`, which the provider-neutral `ReasoningEffort` enum can't express. |
+| `WithThinkingBudget(n)` | anthropic, google | Sets a thinking budget on budget-based models. Adaptive Claude and Gemini models map positive budgets to an effort level. |
+| `WithReasoningEffort(level)` | openai, google | Sets the provider's default reasoning effort. |
+| `WithEffort(level)` | anthropic | Sets the provider's default `output_config.effort`. |
+| `WithIncludeThoughts(b)` | google | Requests Gemini thought summaries from the API. `WithIncludeReasoning` also requests and surfaces them. |
 | `WithThinkingCompat(c)` / `WithSamplingParams(b)` | anthropic | Escape hatches for gateways that proxy an unrecognised model. Both auto-detect from the model id by default; you shouldn't need them for first-party Claude models. |
 | `WithBaseURL(url)` | openai | Point at LM Studio / Ollama / Azure / any OpenAI-compatible endpoint. |
 | `WithIncludeReasoning(b)` | all 3 | Surface reasoning deltas via `StepReasoningChunk`. |
@@ -228,34 +230,43 @@ it arrives as one final chunk whose `Error` wraps `provider.ErrStreamIdle`
 (classified `Transient`), since restarting mid-reply would duplicate tokens
 the caller already saw. Either way the upstream context is cancelled.
 
-**Anthropic thinking is model-dependent, and the provider handles it for
-you.** The wire contract changed twice across the Claude 4.x line, and
-sending the wrong shape is a hard 400, not an ignored field:
+### Reasoning levels
 
-| Models | Thinking | Sampling params |
-|--------|----------|-----------------|
-| Fable 5, Mythos | always on, not configurable | rejected |
-| Opus 5, Sonnet 5, Opus 4.8, Opus 4.7 | `adaptive` + `effort` | rejected |
-| Opus 4.6, Sonnet 4.6 | `adaptive` + `effort` | accepted |
-| Opus 4.5 and older | `budget_tokens` | accepted |
+| Model | Supported levels |
+|-------|------------------|
+| OpenAI GPT-6.2 Astra, GPT-6.2 Sol | `low`, `medium`, `high`, `xhigh`, `max` |
+| OpenAI GPT-6.1 Terra, GPT-6 Luna | `none`, `low`, `medium`, `high`, `xhigh`, `max` |
+| Claude Fable 5.2, Mythos 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5 | `low`, `medium`, `high`, `xhigh`, `max` |
+| Gemini 4 Neon and Hydrogen | `low`, `medium`, `high`, `xhigh` |
+| Gemini 4 Carbon and Argon | `low`, `medium`, `high` |
+| Gemini 3.6 Flash and 3.5 Flash-Lite | `minimal`, `low`, `medium`, `high` |
+| Gemini 3.8 Flash and 3.1 Pro | `low`, `medium`, `high` |
 
-The provider resolves this from the model id (longest-prefix match, so dated
-and Bedrock/Vertex id shapes work too), picks the right thinking shape, and
-drops `temperature` / `top_p` / `top_k` on models that removed them. An
-unrecognised id follows the current contract; override with
-`WithThinkingCompat` / `WithSamplingParams` if you proxy something exotic.
+See the [OpenAI reasoning guide](https://developers.openai.com/api/docs/guides/reasoning),
+[Claude effort guide](https://platform.claude.com/docs/en/build-with-claude/effort)
+and [Gemini thinking guide](https://aistudio.google.com/docs/thinking)
+for model-specific levels and defaults.
 
-**Cross-provider config** (works on any provider through `LLMRequest`):
+Set the level on a Looper agent or in `provider.LLMRequest.Reasoning`.
+`ReasoningEffortXHigh` and `ReasoningEffortMax` request the highest tiers
+where available. `ReasoningEffortDisabled` explicitly requests `none` on
+compatible OpenAI models, disables thinking on compatible Claude models,
+or requests a zero budget on budget-based Gemini models.
+`ReasoningEffortNone` is the empty setting. Omitting `Reasoning` uses the
+provider defaults.
 
 ```go
-looper.WithModel("gpt-4o")              // override the model for this agent
-looper.WithTemperature(0.3)
-looper.WithReasoning(&provider.ReasoningConfig{
-    Effort:          provider.ReasoningEffortMedium,
-    IncludeInOutput: false,
-})
-looper.WithToolChoice(provider.ToolChoiceRequired())
+looper.WithModel("gemini-4-neon")
+looper.WithReasoningEffort(provider.ReasoningEffortXHigh, true)
 ```
+
+OpenAI uses the Responses API for first-party calls. Claude uses adaptive
+thinking on current models and `budget_tokens` on older models. The
+provider detects the request format from the model ID, including dated
+variants and Bedrock routing prefixes. Use `WithThinkingCompat` and
+`WithSamplingParams` to configure a gateway with a different wire format.
+Gemini 3 and 4 use `thinkingLevel`. Models that still accept a raw token
+budget use `thinkingBudget`.
 
 ---
 

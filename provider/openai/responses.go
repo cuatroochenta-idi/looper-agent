@@ -121,16 +121,17 @@ func (p *Provider) buildResponsesParams(req provider.LLMRequest) (responses.Resp
 		params.MaxOutputTokens = openai.Int(int64(maxTokens))
 	}
 
-	if req.Temperature != 0 {
+	effort := p.resolveEffort(req.Reasoning)
+	if req.Temperature != 0 && supportsTemperature(model, effort) {
 		params.Temperature = openai.Float(req.Temperature)
 	}
 
-	if eff := p.resolveEffort(req.Reasoning); eff != "" {
-		params.Reasoning = shared.ReasoningParam{Effort: eff}
+	if effort != "" {
+		params.Reasoning = shared.ReasoningParam{Effort: effort}
 	}
 	// Reasoning summaries are the only reasoning text the responses API
 	// surfaces; only ask for them when the caller wants reasoning output.
-	if p.shouldIncludeReasoning(req.Reasoning) {
+	if effort != shared.ReasoningEffortNone && p.shouldIncludeReasoning(req.Reasoning) {
 		params.Reasoning.Summary = shared.ReasoningSummaryAuto
 	}
 
@@ -246,7 +247,9 @@ func buildResponsesInput(messages []message.Message) responses.ResponseInputPara
 		case message.MessageAssistant:
 			items = appendResponsesAssistantItems(items, msg)
 		case message.MessageTool:
-			items = append(items, responses.ResponseInputItemParamOfFunctionCallOutput(msg.ToolID, msg.Content))
+			item := responses.ResponseInputItemParamOfFunctionCallOutput(msg.Content)
+			item.OfFunctionCallOutput.CallID = openai.String(msg.ToolID)
+			items = append(items, item)
 		}
 	}
 	return items

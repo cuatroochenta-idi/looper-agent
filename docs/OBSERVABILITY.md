@@ -212,7 +212,7 @@ Three quick checks:
 
 3. Empty output from Gemini?
    → Thinking-capable Gemini models burn output budget on hidden
-     reasoning. Either raise MaxTokens or set WithThinkingBudget(0).
+     reasoning. Raise MaxTokens or choose a lower reasoning effort supported by the model.
      See provider/google/google.go::WithMaxTokens godoc.
 ```
 

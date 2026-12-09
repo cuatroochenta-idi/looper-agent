@@ -579,6 +579,7 @@ func (l *AgentLoop) Run(ctx context.Context, input string, opts ...RunOption) (r
 			Messages:     history.Messages(),
 			Tools:        allTools,
 			Temperature:  l.temperature,
+			Reasoning:    l.reasoning,
 			ToolChoice:   l.toolChoice,
 		}
 		if l.model != "" {
@@ -1866,6 +1867,9 @@ func (it *Iterator) run(ctx context.Context) {
 							if !okOut {
 								break
 							}
+						}
+						if len(reasoningDetails) > 0 {
+							addAssistantTurn(history, final, nil, fullReasoning, reasoningDetails, chunk.ThinkingBlocks)
 						}
 						it.recordFinal(final, turn, "completed")
 						it.steps <- tel.stamp(Step{Type: StepFinalResponse, Content: final, Turn: turn, Usage: chunk.Usage})

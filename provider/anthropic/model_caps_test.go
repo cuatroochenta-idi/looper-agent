@@ -370,3 +370,29 @@ func TestApplyModelParamsOpus55Thinking(t *testing.T) {
 		t.Errorf("Thinking = %+v, want the field omitted", params.Thinking)
 	}
 }
+
+func TestClaude52ReasoningEfforts(t *testing.T) {
+	p := NewProvider("k", WithEffort(anthropic.OutputConfigEffortLow))
+	for _, model := range []string{"claude-fable-5-2", "global.anthropic.claude-mythos-5-2"} {
+		for _, effort := range []provider.ReasoningEffort{
+			provider.ReasoningEffortLow, provider.ReasoningEffortMedium, provider.ReasoningEffortHigh,
+			provider.ReasoningEffortXHigh, provider.ReasoningEffortMax,
+		} {
+			t.Run(model+"/"+string(effort), func(t *testing.T) {
+				params := p.newParams(provider.LLMRequest{
+					Model:       model,
+					Temperature: 0.2,
+					Reasoning:   &provider.ReasoningConfig{Effort: effort, IncludeInOutput: true},
+				}, true)
+				if params.Thinking.OfAdaptive == nil ||
+					params.Thinking.OfAdaptive.Display != anthropic.ThinkingConfigAdaptiveDisplaySummarized ||
+					string(params.OutputConfig.Effort) != string(effort) {
+					t.Fatalf("unexpected reasoning config: %+v, %+v", params.Thinking, params.OutputConfig)
+				}
+				if params.Temperature.Valid() || params.MaxTokens != claude5StreamMaxTokens {
+					t.Fatalf("unexpected sampling or max_tokens: %v, %d", params.Temperature, params.MaxTokens)
+				}
+			})
+		}
+	}
+}

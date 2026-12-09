@@ -40,15 +40,11 @@ type modelCaps struct {
 	effort bool
 
 	// rejectsForcedTools reports that tool_choice "any" / "tool" is a 400.
-	// Opus 5.5, Sonnet 5.5 and Fable / Mythos 5.1 always think, and a
-	// forced tool call would skip the thinking.
+	// Opus 5.5, Sonnet 5.5 and Fable / Mythos 5.1 and 5.2 reject forced tool use.
 	rejectsForcedTools bool
 
 	// midConversationSystem reports that {"role":"system"} messages are
-	// accepted inside messages, with no beta header. Per the docs page
-	// "Mid-conversation system messages": Fable 5 / 5.1, Mythos 5 / 5.1 /
-	// Preview, Opus 5 / 5.5, Sonnet 5.5, Haiku 5.5 and Opus 4.8 — not
-	// Sonnet 5.
+	// accepted inside messages without a beta header.
 	midConversationSystem bool
 
 	// streamMaxTokens is the max_tokens a streaming request gets when the
@@ -67,6 +63,9 @@ const claude5StreamMaxTokens = 64000
 // for "claude-opus-4-7-20260301" — the same resolution rule the cost
 // registry uses, and for the same reason: the 4.x line is not uniform.
 var capsTable = map[string]modelCaps{
+	"claude-fable-5-2":  {thinking: thinkingAdaptive, effort: true, rejectsForcedTools: true, midConversationSystem: true, streamMaxTokens: claude5StreamMaxTokens},
+	"claude-mythos-5-2": {thinking: thinkingAdaptive, effort: true, rejectsForcedTools: true, midConversationSystem: true, streamMaxTokens: claude5StreamMaxTokens},
+
 	// Thinking always on, no sampling params. The 5.1 releases also refuse
 	// forced tool use.
 	"claude-fable-5-1":  {thinking: thinkingAlwaysOn, sampling: false, effort: true, rejectsForcedTools: true, midConversationSystem: true, streamMaxTokens: claude5StreamMaxTokens},
@@ -118,7 +117,7 @@ var defaultCaps = modelCaps{thinking: thinkingAdaptive, sampling: false, effort:
 // Bedrock cross-region inference profile prepends a geo on top of that
 // ("us.anthropic.<id>"). Newer models on Bedrock are only invocable
 // through an inference profile, so the geo form is the common one.
-var idPrefixes = []string{"us.", "eu.", "apac.", "us-gov.", "anthropic."}
+var idPrefixes = []string{"us.", "eu.", "apac.", "us-gov.", "global.", "anthropic."}
 
 // lookupCaps resolves a model id to its capabilities via longest-prefix
 // match. Platform routing prefixes are stripped first so a Bedrock-fronted

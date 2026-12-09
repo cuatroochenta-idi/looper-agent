@@ -38,13 +38,10 @@ type Provider struct {
 	// is consumed once by the SDK client and never stored.
 	keySuffix string
 
-	// Default thinking config. budget=0 means "disable thinking by
-	// default"; -1 means "model-default thinking budget" (Gemini accepts
-	// a missing field as auto on supported models, so we leave it out
-	// when budget is zero).
-	defaultThinkingBudget int32
+	defaultThinkingBudget  int
+	defaultEffort          provider.ReasoningEffort
 	defaultIncludeThoughts bool
-	includeReasoning      bool
+	includeReasoning       bool
 }
 
 // Option configures a Google Provider.
@@ -65,8 +62,7 @@ func WithCacheTTL(ttl string) Option {
 // Caveat for thinking-capable Gemini models (2.5+ flash, pro): the token
 // budget covers both hidden reasoning AND visible text. A tight cap
 // (e.g. 50) often returns empty visible output because reasoning consumed
-// the budget first. For tight caps, also pass WithThinkingBudget(0) to
-// disable hidden reasoning, or raise this limit to 256+ to leave room.
+// the budget first. Use a low effort or raise the output limit to leave room.
 func WithMaxTokens(n int) Option {
 	return func(p *Provider) { p.maxTokens = n }
 }
@@ -76,15 +72,15 @@ func WithTemperature(t float64) Option {
 	return func(p *Provider) { p.temperature = t }
 }
 
-// WithThinkingBudget enables Gemini thinking with the given token budget.
-// 0 disables. Negative values are clamped to 0.
+// WithThinkingBudget sets a default token budget on budget-based models.
+// On level-based models a positive budget maps to low, medium, or high.
 func WithThinkingBudget(budget int) Option {
-	return func(p *Provider) {
-		if budget < 0 {
-			budget = 0
-		}
-		p.defaultThinkingBudget = int32(budget)
-	}
+	return func(p *Provider) { p.defaultThinkingBudget = max(0, budget) }
+}
+
+// WithReasoningEffort sets the provider's default thinking level.
+func WithReasoningEffort(effort provider.ReasoningEffort) Option {
+	return func(p *Provider) { p.defaultEffort = effort }
 }
 
 // WithIncludeThoughts toggles the API-level includeThoughts flag. Even
@@ -111,40 +107,6 @@ func WithProviderID(id string) Option {
 			p.providerID = id
 		}
 	}
-}
-
-// effortToBudget maps a tiered effort to a Gemini token budget. Numbers
-// chosen to roughly match Anthropic's tiers — exact values don't matter
-// for portability since each provider scales them differently anyway.
-func effortToBudget(e provider.ReasoningEffort) int32 {
-	switch e {
-	case provider.ReasoningEffortMinimal:
-		return 256
-	case provider.ReasoningEffortLow:
-		return 1024
-	case provider.ReasoningEffortMedium:
-		return 4096
-	case provider.ReasoningEffortHigh:
-		return 16384
-	}
-	return 0
-}
-
-func (p *Provider) resolveThinking(rc *provider.ReasoningConfig) (budget int32, include bool, on bool) {
-	if rc == nil {
-		if p.defaultThinkingBudget > 0 {
-			return p.defaultThinkingBudget, p.defaultIncludeThoughts, true
-		}
-		return 0, false, false
-	}
-	b := int32(rc.BudgetTokens)
-	if b <= 0 {
-		b = effortToBudget(rc.Effort)
-	}
-	if b <= 0 {
-		return 0, false, false
-	}
-	return b, rc.IncludeInOutput, true
 }
 
 func (p *Provider) shouldIncludeReasoning(rc *provider.ReasoningConfig) bool {
@@ -192,39 +154,17 @@ func (p *Provider) Model() string { return p.model }
 
 // Chat sends a non-streaming request.
 func (p *Provider) Chat(ctx context.Context, req provider.LLMRequest) (*provider.LLMResponse, error) {
-	greq := p.translator.ToNative(req.SystemPrompt, req.Messages, req.Tools).(*genaiRequest)
-	contents, config := greq.Contents, greq.Config
-
-	if req.Model == "" {
-		req.Model = p.model
-	}
-	if req.MaxTokens > 0 {
-		config.MaxOutputTokens = int32(req.MaxTokens)
-	}
-	if req.Temperature != 0 {
-		t := float32(req.Temperature)
-		config.Temperature = &t
-	}
-	if budget, include, on := p.resolveThinking(req.Reasoning); on {
-		b := budget
-		config.ThinkingConfig = &genai.ThinkingConfig{
-			IncludeThoughts: include,
-			ThinkingBudget:  &b,
-		}
-	}
-	if tc := buildToolConfig(req.ToolChoice); tc != nil && len(req.Tools) > 0 {
-		config.ToolConfig = tc
-	}
-	if err := applyResponseSchema(req.ResponseSchema, config); err != nil {
-		return nil, fmt.Errorf("google: %w", err)
+	greq, model, err := p.buildRequest(req)
+	if err != nil {
+		return nil, err
 	}
 
-	resp, err := p.client.Models.GenerateContent(ctx, req.Model, contents, config)
+	resp, err := p.client.Models.GenerateContent(ctx, model, greq.Contents, greq.Config)
 	if err != nil {
 		return nil, fmt.Errorf("google generate: %w", err)
 	}
 
-	out, err := p.translator.FromNative(resp)
+	out, err := p.translator.fromNative(resp, model)
 	if err != nil {
 		return nil, err
 	}
@@ -232,7 +172,7 @@ func (p *Provider) Chat(ctx context.Context, req provider.LLMRequest) (*provider
 		out.Reasoning = extractThoughts(resp)
 	}
 	out.ProviderID = p.providerID
-	out.ModelID = req.Model
+	out.ModelID = model
 	out.APIKeySuffix = p.keySuffix
 	return out, nil
 }
@@ -253,44 +193,48 @@ func extractThoughts(resp *genai.GenerateContentResponse) string {
 	return b
 }
 
-// ChatStream sends a streaming request.
-func (p *Provider) ChatStream(ctx context.Context, req provider.LLMRequest) (<-chan provider.StreamChunk, error) {
-	greq := p.translator.ToNative(req.SystemPrompt, req.Messages, req.Tools).(*genaiRequest)
-	contents, config := greq.Contents, greq.Config
-
+func (p *Provider) buildRequest(req provider.LLMRequest) (*genaiRequest, string, error) {
 	model := req.Model
 	if model == "" {
 		model = p.model
 	}
+	greq := p.translator.ToNative(req.SystemPrompt, req.Messages, req.Tools).(*genaiRequest)
+	config := greq.Config
 	if req.MaxTokens > 0 {
 		config.MaxOutputTokens = int32(req.MaxTokens)
 	}
-	if req.Temperature != 0 {
-		t := float32(req.Temperature)
-		config.Temperature = &t
+	if usesFixedSampling(model) {
+		config.Temperature = nil
+	} else if req.Temperature != 0 {
+		config.Temperature = genai.Ptr(float32(req.Temperature))
 	}
-	if budget, include, on := p.resolveThinking(req.Reasoning); on {
-		b := budget
-		config.ThinkingConfig = &genai.ThinkingConfig{
-			IncludeThoughts: include,
-			ThinkingBudget:  &b,
-		}
+	if err := p.applyThinking(model, config, req.Reasoning); err != nil {
+		return nil, "", err
 	}
 	if tc := buildToolConfig(req.ToolChoice); tc != nil && len(req.Tools) > 0 {
 		config.ToolConfig = tc
 	}
 	if err := applyResponseSchema(req.ResponseSchema, config); err != nil {
-		return nil, fmt.Errorf("google: %w", err)
+		return nil, "", fmt.Errorf("google: %w", err)
+	}
+	return greq, model, nil
+}
+
+// ChatStream sends a streaming request.
+func (p *Provider) ChatStream(ctx context.Context, req provider.LLMRequest) (<-chan provider.StreamChunk, error) {
+	greq, model, err := p.buildRequest(req)
+	if err != nil {
+		return nil, err
 	}
 
 	includeReasoning := p.shouldIncludeReasoning(req.Reasoning)
-	seq := p.client.Models.GenerateContentStream(ctx, model, contents, config)
+	seq := p.client.Models.GenerateContentStream(ctx, model, greq.Contents, greq.Config)
 	inner := make(chan provider.StreamChunk, 64)
 	out := make(chan provider.StreamChunk, 64)
 
 	go func() {
 		defer close(inner)
-		processStream(seq, inner, includeReasoning)
+		processStream(seq, inner, includeReasoning, isGemini4(model))
 	}()
 	// Stamp provenance on every chunk (not just IsFinal). processStream
 	// emits raw deltas without identity because it has no access to the
@@ -314,29 +258,9 @@ func (p *Provider) ChatStream(ctx context.Context, req provider.LLMRequest) (<-c
 // Translator returns the Google message translator.
 func (p *Provider) Translator() provider.Translator { return p.translator }
 
-// processStream consumes the GenAI stream iterator and emits StreamChunks.
-// includeReasoning controls whether parts with Thought=true are surfaced
-// on StreamChunk.Reasoning. When false, they're silently dropped.
-// processStream consumes Gemini's streaming response iterator and turns it
-// into provider.StreamChunk events on ch. Invariants:
-//
-//   - Text parts are forwarded as Content deltas (or Reasoning deltas when
-//     part.Thought and includeReasoning are both true). Thought parts with
-//     reasoning disabled fall through to Content so thinking-capable models
-//     don't drop their visible answer on the floor.
-//   - Tool calls (Part.FunctionCall) are accumulated and emitted on the
-//     final chunk only — the agent loop only processes ToolCalls when the
-//     chunk is marked IsFinal=true.
-//   - UsageMetadata appears on every streamed response in practice, so the
-//     latest value wins instead of triggering an early return.
-//   - Exactly one IsFinal=true chunk is emitted, after the iterator closes
-//     or as soon as a candidate carries a non-empty FinishReason.
-//
-// The earlier implementation short-circuited on first UsageMetadata sight
-// and used a malformed boolean for IsFinal, dropping the FinishReason=STOP
-// signal and the model's full response with it.
-func processStream(seq iter.Seq2[*genai.GenerateContentResponse, error], ch chan<- provider.StreamChunk, includeReasoning bool) {
+func processStream(seq iter.Seq2[*genai.GenerateContentResponse, error], ch chan<- provider.StreamChunk, includeReasoning, gemini4 bool) {
 	var (
+		replay         geminiReplay
 		contentBuilder string
 		toolCalls      []message.ToolCall
 		usage          *provider.Usage
@@ -370,16 +294,17 @@ func processStream(seq iter.Seq2[*genai.GenerateContentResponse, error], ch chan
 		candidate := resp.Candidates[0]
 		if candidate.Content != nil {
 			for _, part := range candidate.Content.Parts {
+				if gemini4 {
+					replay.add(part)
+				}
 				if part.Text != "" {
-					if part.Thought && includeReasoning {
+					switch {
+					case part.Thought && includeReasoning:
 						ch <- provider.StreamChunk{Reasoning: part.Text}
-						continue
+					case !part.Thought || !gemini4:
+						contentBuilder += part.Text
+						ch <- provider.StreamChunk{Content: part.Text}
 					}
-					// Either it's plain content, or it's a thought with
-					// reasoning disabled — treat both as content so the
-					// loop accumulates them and the answer survives.
-					contentBuilder += part.Text
-					ch <- provider.StreamChunk{Content: part.Text}
 				}
 				if part.FunctionCall != nil {
 					argsJSON, _ := json.Marshal(part.FunctionCall.Args)
@@ -411,11 +336,12 @@ func processStream(seq iter.Seq2[*genai.GenerateContentResponse, error], ch chan
 	}
 
 	ch <- provider.StreamChunk{
-		Content:   contentBuilder,
-		ToolCalls: toolCalls,
-		Usage:     usage,
-		IsFinal:   true,
-		Error:     finishErr,
+		Content:          contentBuilder,
+		ReasoningDetails: replay.details(),
+		ToolCalls:        toolCalls,
+		Usage:            usage,
+		IsFinal:          true,
+		Error:            finishErr,
 	}
 }
 
@@ -456,16 +382,9 @@ func (t *Translator) buildRequest(systemPrompt string, messages []message.Messag
 				Parts: buildUserParts(msg),
 			}
 		case message.MessageAssistant:
-			var parts []*genai.Part
-			if msg.Content != "" {
-				parts = append(parts, &genai.Part{Text: msg.Content})
-			}
+			var toolParts []*genai.Part
 			for _, tc := range msg.ToolCalls {
-				// Tool calls from assistant → FunctionCall parts. The
-				// ThoughtSignature carries Gemini 3.x's opaque per-call
-				// blob — required on echo or the API rejects the request
-				// with INVALID_ARGUMENT. Empty for earlier Gemini families.
-				parts = append(parts, &genai.Part{
+				toolParts = append(toolParts, &genai.Part{
 					FunctionCall: &genai.FunctionCall{
 						ID:   tc.ID,
 						Name: tc.Name,
@@ -473,6 +392,13 @@ func (t *Translator) buildRequest(systemPrompt string, messages []message.Messag
 					},
 					ThoughtSignature: tc.Signature,
 				})
+			}
+			parts := replayAssistantParts(msg, toolParts)
+			if parts == nil {
+				if msg.Content != "" {
+					parts = append(parts, &genai.Part{Text: msg.Content})
+				}
+				parts = append(parts, toolParts...)
 			}
 			content = &genai.Content{
 				Role:  "model",
@@ -483,6 +409,7 @@ func (t *Translator) buildRequest(systemPrompt string, messages []message.Messag
 				Role: "user",
 				Parts: []*genai.Part{{
 					FunctionResponse: &genai.FunctionResponse{
+						ID:   msg.ToolID,
 						Name: msg.Name,
 						Response: map[string]any{
 							"content": msg.Content,
@@ -548,6 +475,10 @@ func (t *Translator) buildRequest(systemPrompt string, messages []message.Messag
 
 // FromNative converts a GenAI GenerateContentResponse to universal format.
 func (t *Translator) FromNative(response any) (*provider.LLMResponse, error) {
+	return t.fromNative(response, t.model)
+}
+
+func (t *Translator) fromNative(response any, model string) (*provider.LLMResponse, error) {
 	resp, ok := response.(*genai.GenerateContentResponse)
 	if !ok {
 		return nil, fmt.Errorf("expected *genai.GenerateContentResponse, got %T", response)
@@ -576,8 +507,13 @@ func (t *Translator) FromNative(response any) (*provider.LLMResponse, error) {
 	}
 
 	var content string
+	var replay geminiReplay
+	gemini4 := isGemini4(model)
 	for _, part := range candidate.Content.Parts {
-		if part.Text != "" {
+		if gemini4 {
+			replay.add(part)
+		}
+		if part.Text != "" && (!part.Thought || !gemini4) {
 			content += part.Text
 		}
 		if part.FunctionCall != nil {
@@ -595,6 +531,7 @@ func (t *Translator) FromNative(response any) (*provider.LLMResponse, error) {
 	}
 
 	result.Content = content
+	result.ReasoningDetails = replay.details()
 
 	// Visibility for unrepresentable Parts (image bytes, file refs,
 	// code-execution payloads); see diagnostics.go. The text/toolcall

@@ -16,8 +16,8 @@ func fakeResp(parts ...*genai.Part) *genai.GenerateContentResponse {
 	return &genai.GenerateContentResponse{
 		Candidates: []*genai.Candidate{
 			{
-				Content:       &genai.Content{Parts: parts, Role: "model"},
-				FinishReason:  genai.FinishReasonStop,
+				Content:      &genai.Content{Parts: parts, Role: "model"},
+				FinishReason: genai.FinishReasonStop,
 			},
 		},
 	}
@@ -61,7 +61,7 @@ func TestProcessStream_ThoughtBecomesContent_WhenReasoningDisabled(t *testing.T)
 
 	go func() {
 		defer close(ch)
-		processStream(fakeSeq([]*genai.GenerateContentResponse{resp}), ch, false)
+		processStream(fakeSeq([]*genai.GenerateContentResponse{resp}), ch, false, false)
 	}()
 
 	chunks := drainStream(ch)
@@ -88,7 +88,7 @@ func TestProcessStream_ThoughtBecomesReasoning_WhenReasoningEnabled(t *testing.T
 
 	go func() {
 		defer close(ch)
-		processStream(fakeSeq([]*genai.GenerateContentResponse{resp}), ch, true)
+		processStream(fakeSeq([]*genai.GenerateContentResponse{resp}), ch, true, false)
 	}()
 
 	chunks := drainStream(ch)
@@ -117,7 +117,7 @@ func TestProcessStream_FinalChunkAlwaysEmitsContent(t *testing.T) {
 
 	go func() {
 		defer close(ch)
-		processStream(fakeSeq([]*genai.GenerateContentResponse{resp}), ch, false)
+		processStream(fakeSeq([]*genai.GenerateContentResponse{resp}), ch, false, false)
 	}()
 
 	chunks := drainStream(ch)
@@ -175,7 +175,7 @@ func TestProcessStream_TwoEventsWithUsageOnBoth(t *testing.T) {
 
 	go func() {
 		defer close(ch)
-		processStream(fakeSeq([]*genai.GenerateContentResponse{r1, r2}), ch, false)
+		processStream(fakeSeq([]*genai.GenerateContentResponse{r1, r2}), ch, false, false)
 	}()
 
 	chunks := drainStream(ch)
@@ -215,7 +215,7 @@ func TestProcessStream_FinishReasonStopMarksFinal(t *testing.T) {
 
 	go func() {
 		defer close(ch)
-		processStream(fakeSeq([]*genai.GenerateContentResponse{r1, r2}), ch, false)
+		processStream(fakeSeq([]*genai.GenerateContentResponse{r1, r2}), ch, false, false)
 	}()
 
 	chunks := drainStream(ch)

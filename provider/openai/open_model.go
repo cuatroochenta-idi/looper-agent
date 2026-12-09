@@ -9,6 +9,7 @@
 package openai
 
 import (
+	"bytes"
 	"encoding/json"
 	"sort"
 	"strings"
@@ -162,7 +163,7 @@ func (c *OpenModelReasoning) echoFields(msg message.Message) map[string]any {
 	}
 
 	if c.usesOpenRouterWire() {
-		if len(msg.ReasoningDetails) == 0 {
+		if !bytes.HasPrefix(bytes.TrimSpace(msg.ReasoningDetails), []byte("[")) {
 			return nil
 		}
 		// Verbatim: entries can carry signatures computed over these exact

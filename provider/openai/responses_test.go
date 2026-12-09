@@ -528,3 +528,48 @@ func TestResponses_StructuredOutput(t *testing.T) {
 		}
 	})
 }
+
+func TestResponsesReasoningEfforts(t *testing.T) {
+	p := NewProvider("sk-test", WithReasoningEffort(provider.ReasoningEffortHigh))
+	for _, tc := range []struct {
+		model            string
+		effort           provider.ReasoningEffort
+		sendsTemperature bool
+	}{
+		{"gpt-6.2-astra", provider.ReasoningEffortMax, false},
+		{"gpt-6.2-sol", provider.ReasoningEffortXHigh, false},
+		{"gpt-6.1-terra", provider.ReasoningEffortDisabled, true},
+		{"gpt-6-luna", provider.ReasoningEffortLow, false},
+		{"gpt-5", provider.ReasoningEffortMinimal, true},
+	} {
+		t.Run(tc.model, func(t *testing.T) {
+			params, _, err := p.buildResponsesParams(provider.LLMRequest{
+				Model: tc.model, Temperature: 0.2,
+				Reasoning: &provider.ReasoningConfig{Effort: tc.effort, IncludeInOutput: true},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := json.Marshal(params)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var wire struct {
+				Reasoning struct {
+					Effort  string
+					Summary string
+				}
+				Temperature *float64
+			}
+			if err := json.Unmarshal(raw, &wire); err != nil {
+				t.Fatal(err)
+			}
+			if wire.Reasoning.Effort != string(tc.effort) || (wire.Temperature != nil) != tc.sendsTemperature {
+				t.Fatalf("unexpected request: %s", raw)
+			}
+			if tc.effort == provider.ReasoningEffortDisabled && wire.Reasoning.Summary != "" {
+				t.Fatalf("request asks for a summary with reasoning disabled: %s", raw)
+			}
+		})
+	}
+}

@@ -166,7 +166,7 @@ func TestStream_SurfacesTerminalFinishReason(t *testing.T) {
 	ch := make(chan provider.StreamChunk, 8)
 	go func() {
 		defer close(ch)
-		processStream(fakeSeq([]*genai.GenerateContentResponse{resp}), ch, false)
+		processStream(fakeSeq([]*genai.GenerateContentResponse{resp}), ch, false, false)
 	}()
 	chunks := drainStream(ch)
 
@@ -200,7 +200,7 @@ func TestStream_HappyPathLeavesErrorNil(t *testing.T) {
 	ch := make(chan provider.StreamChunk, 8)
 	go func() {
 		defer close(ch)
-		processStream(fakeSeq([]*genai.GenerateContentResponse{resp}), ch, false)
+		processStream(fakeSeq([]*genai.GenerateContentResponse{resp}), ch, false, false)
 	}()
 	chunks := drainStream(ch)
 	for _, c := range chunks {

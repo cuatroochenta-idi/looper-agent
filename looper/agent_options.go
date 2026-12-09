@@ -195,25 +195,16 @@ func WithTemperature(t float64) AgentOption {
 	}
 }
 
-// WithReasoning sets the default thinking/reasoning configuration that
-// every LLM call this agent makes will carry. Use ReasoningEffortNone or
-// pass a nil config to disable. Provider-specific support:
-//
-//   - OpenAI o-series / gpt-5: Effort → reasoning_effort.
-//   - Anthropic Claude 3.7+/4.x: Effort or BudgetTokens → thinking.
-//   - Gemini 2.5 / Flash Thinking: Effort or BudgetTokens → thinkingConfig.
-//
-// IncludeInOutput controls whether reasoning text is surfaced via the
-// StepReasoningChunk events; when false (default), it is dropped before
-// reaching the loop.
+// WithReasoning sets the reasoning configuration for every call the agent makes.
+// A nil config uses the provider defaults. IncludeInOutput surfaces supported
+// reasoning summaries as StepReasoningChunk events during streaming.
 func WithReasoning(rc *provider.ReasoningConfig) AgentOption {
 	return func(a *Agent) {
 		a.reasoning = rc
 	}
 }
 
-// WithReasoningEffort is a one-arg convenience: enable reasoning at the
-// given effort, include traces in output.
+// WithReasoningEffort sets the effort and whether to surface reasoning summaries.
 func WithReasoningEffort(effort provider.ReasoningEffort, includeInOutput bool) AgentOption {
 	return WithReasoning(&provider.ReasoningConfig{
 		Effort:          effort,

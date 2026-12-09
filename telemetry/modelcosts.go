@@ -50,6 +50,33 @@ func defaultCosts() map[string]map[string]CostConfig {
 		// would otherwise charge 1.25x). Models listed without a cached-input
 		// price get no cache discount (cached = input).
 		"openai": {
+			// GPT-6.2 Standard rates and long-context tiers, verified 2026-12-09.
+			"gpt-6.2-astra": {
+				InputCostPer1MTokens:      8.00,
+				OutputCostPer1MTokens:     40.00,
+				CachedCostPer1MTokens:     0.40,
+				CacheWriteCostPer1MTokens: 10.00,
+				Tiers: []PriceTier{{
+					AboveInputTokens:          openAILongContextAbove,
+					InputCostPer1MTokens:      16.00,
+					OutputCostPer1MTokens:     60.00,
+					CachedCostPer1MTokens:     0.80,
+					CacheWriteCostPer1MTokens: 20.00,
+				}},
+			},
+			"gpt-6.2-sol": {
+				InputCostPer1MTokens:      2.00,
+				OutputCostPer1MTokens:     10.00,
+				CachedCostPer1MTokens:     0.10,
+				CacheWriteCostPer1MTokens: 2.50,
+				Tiers: []PriceTier{{
+					AboveInputTokens:          openAILongContextAbove,
+					InputCostPer1MTokens:      4.00,
+					OutputCostPer1MTokens:     15.00,
+					CachedCostPer1MTokens:     0.20,
+					CacheWriteCostPer1MTokens: 5.00,
+				}},
+			},
 			// gpt-6 family. Long context: 2x input and cache rates, 1.5x
 			// output — the page lists each long-context rate.
 			"gpt-6-astra": {
@@ -373,6 +400,18 @@ func defaultCosts() map[string]map[string]CostConfig {
 			// Opus 5.5's base price, so each needs its own key: the family
 			// prefix would otherwise hand "claude-fable-5-1" Fable 5's 4x
 			// dearer cache reads and "claude-opus-5-5" Opus 5's rates.
+			"claude-fable-5-2": {
+				InputCostPer1MTokens:      8.00,
+				OutputCostPer1MTokens:     40.00,
+				CachedCostPer1MTokens:     0.20,
+				CacheWriteCostPer1MTokens: 10.00,
+			},
+			"claude-mythos-5-2": {
+				InputCostPer1MTokens:      8.00,
+				OutputCostPer1MTokens:     40.00,
+				CachedCostPer1MTokens:     0.20,
+				CacheWriteCostPer1MTokens: 10.00,
+			},
 			"claude-fable-5-1": {
 				InputCostPer1MTokens:      10.00,
 				OutputCostPer1MTokens:     50.00,
@@ -523,6 +562,27 @@ func defaultCosts() map[string]map[string]CostConfig {
 		// Source, read 2026-09-23 (paid tier, Standard, text / image / video
 		// input): https://ai.google.dev/gemini-api/docs/pricing
 		"google": {
+			// Gemini 4 Standard rates, verified 2026-12-09.
+			"gemini-4-carbon": {
+				InputCostPer1MTokens:  4.00,
+				OutputCostPer1MTokens: 20.00,
+				CachedCostPer1MTokens: 0.200,
+			},
+			"gemini-4-neon": {
+				InputCostPer1MTokens:  3.00,
+				OutputCostPer1MTokens: 15.00,
+				CachedCostPer1MTokens: 0.150,
+			},
+			"gemini-4-hydrogen": {
+				InputCostPer1MTokens:  1.50,
+				OutputCostPer1MTokens: 7.50,
+				CachedCostPer1MTokens: 0.075,
+			},
+			"gemini-4-argon": {
+				InputCostPer1MTokens:  4.00,
+				OutputCostPer1MTokens: 20.00,
+				CachedCostPer1MTokens: 0.200,
+			},
 			// Gemini's id shape is "gemini-{ver}-{tier}", so the version sits
 			// between the brand and the tier. Family-prefix lookup can't bridge
 			// across that — list each (major.minor, tier) pair explicitly. New

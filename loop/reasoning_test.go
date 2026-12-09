@@ -16,6 +16,7 @@ import (
 // the latency assertions have something to measure.
 type thinkingProvider struct {
 	calls           int
+	reasoning       *provider.ReasoningConfig
 	details         json.RawMessage
 	stream          bool
 	firstChunkDelay time.Duration
@@ -24,8 +25,9 @@ type thinkingProvider struct {
 func (p *thinkingProvider) Model() string                   { return "thinker" }
 func (p *thinkingProvider) Translator() provider.Translator { return nil }
 
-func (p *thinkingProvider) Chat(_ context.Context, _ provider.LLMRequest) (*provider.LLMResponse, error) {
+func (p *thinkingProvider) Chat(_ context.Context, req provider.LLMRequest) (*provider.LLMResponse, error) {
 	p.calls++
+	p.reasoning = req.Reasoning
 	if p.calls == 1 {
 		return &provider.LLMResponse{
 			Content:          "",
@@ -220,11 +222,15 @@ func TestAgentLoopRun_StoresReasoningOnAssistantMessage(t *testing.T) {
 	prov := &thinkingProvider{details: details}
 
 	lp := NewAgentLoop(prov, func(_ context.Context) string { return "p" }, []*tool.Tool{clockTool(t)},
-		WithLoopMaxTurns(3))
+		WithLoopMaxTurns(3), WithLoopReasoning(&provider.ReasoningConfig{Effort: provider.ReasoningEffortMax}))
 
 	res, err := lp.Run(context.Background(), "what time is it")
 	if err != nil {
 		t.Fatalf("run: %v", err)
+	}
+
+	if prov.reasoning == nil || prov.reasoning.Effort != provider.ReasoningEffortMax {
+		t.Fatalf("Run did not forward reasoning options: %+v", prov.reasoning)
 	}
 
 	for _, m := range res.History.Messages() {

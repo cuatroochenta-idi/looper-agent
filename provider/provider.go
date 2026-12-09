@@ -122,30 +122,31 @@ const (
 	ResponseFormatNone ResponseFormatMode = "none"
 )
 
-// ReasoningEffort is a provider-neutral level of reasoning effort. Each
-// provider maps it to its native scale: OpenAI reasoning_effort, Anthropic
-// budget_tokens tiers, Gemini thinkingBudget tiers.
+// ReasoningEffort is a provider-neutral effort level. Available levels vary by model.
 type ReasoningEffort string
 
 const (
-	ReasoningEffortNone   ReasoningEffort = ""
-	ReasoningEffortLow    ReasoningEffort = "low"
-	ReasoningEffortMedium ReasoningEffort = "medium"
-	ReasoningEffortHigh   ReasoningEffort = "high"
-	// ReasoningEffortMinimal is OpenAI gpt-5 specific; non-OpenAI providers
-	// treat it as "low".
-	ReasoningEffortMinimal ReasoningEffort = "minimal"
+	// ReasoningEffortNone leaves the reasoning level unspecified.
+	ReasoningEffortNone ReasoningEffort = ""
+	// ReasoningEffortDisabled explicitly requests no reasoning on models that support it.
+	ReasoningEffortDisabled ReasoningEffort = "none"
+	ReasoningEffortMinimal  ReasoningEffort = "minimal"
+	ReasoningEffortLow      ReasoningEffort = "low"
+	ReasoningEffortMedium   ReasoningEffort = "medium"
+	ReasoningEffortHigh     ReasoningEffort = "high"
+	ReasoningEffortXHigh    ReasoningEffort = "xhigh"
+	ReasoningEffortMax      ReasoningEffort = "max"
 )
 
 // ReasoningConfig controls thinking/reasoning behaviour per request.
 type ReasoningConfig struct {
 	// Effort hints how hard the model should think. Maps to the provider's
-	// native scale. Use ReasoningEffortNone to disable.
+	// native scale. The zero value leaves the level unspecified.
 	Effort ReasoningEffort
 
 	// BudgetTokens overrides the tiered Effort with a concrete budget where
-	// supported (Anthropic budget_tokens, Gemini thinkingBudget). Zero
-	// means "use Effort". Ignored by OpenAI (no per-request budget).
+	// supported. Adaptive Claude and Gemini models map budgets to effort
+	// levels. Zero leaves the budget unspecified. OpenAI ignores this field.
 	BudgetTokens int
 
 	// IncludeInOutput controls whether reasoning traces are surfaced via

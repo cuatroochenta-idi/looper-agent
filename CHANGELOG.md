@@ -4,6 +4,27 @@ All notable changes to Looper Agent are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org).
 
+## [v1.11.0] — 2026-12-09
+
+### Added
+
+- OpenAI GPT-6.2 Astra and Sol, Google Gemini 4 Carbon, Neon and Hydrogen,
+  and Anthropic Claude Fable 5.2 and Mythos 5.2 support with Standard token prices.
+- Shared reasoning settings expose `xhigh`, `max` and explicit `none` on
+  compatible models. Gemini 3 and 4 requests use native thinking levels.
+
+### Changed
+
+- Updated the Go SDKs to OpenAI v3.111.0, Anthropic v1.84.0 and
+  Google Gen AI v1.81.0. OpenAI and Anthropic stay on the SDK majors used
+  by Looper's public connector options.
+
+### Fixed
+
+- Synchronous agent runs now forward the configured reasoning effort.
+- Gemini 4 replies keep thought summaries separate from answer text and
+  replay signed text and tool-call IDs across turns.
+
 ## [v1.10.2] — 2026-11-06
 
 ### Fixed

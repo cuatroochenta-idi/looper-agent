@@ -212,9 +212,7 @@ func WithSamplingParams(enabled bool) Option {
 }
 
 // WithEffort sets the default output_config.effort for models that accept
-// it. This is the replacement for a thinking token budget on Opus 4.7+ —
-// it accepts the full Anthropic ladder, including the "xhigh" and "max"
-// levels that the provider-neutral ReasoningEffort enum can't express.
+// it, including "xhigh" and "max" on supported models.
 //
 // Per-request ReasoningConfig.Effort overrides this.
 func WithEffort(e anthropic.OutputConfigEffort) Option {
@@ -300,7 +298,7 @@ func effortToBudget(e provider.ReasoningEffort) int {
 		return 1024
 	case provider.ReasoningEffortMedium:
 		return 4096
-	case provider.ReasoningEffortHigh:
+	case provider.ReasoningEffortHigh, provider.ReasoningEffortXHigh, provider.ReasoningEffortMax:
 		return 16384
 	}
 	return 0
@@ -348,6 +346,10 @@ func mapEffort(e provider.ReasoningEffort) anthropic.OutputConfigEffort {
 		return anthropic.OutputConfigEffortMedium
 	case provider.ReasoningEffortHigh:
 		return anthropic.OutputConfigEffortHigh
+	case provider.ReasoningEffortXHigh:
+		return anthropic.OutputConfigEffortXhigh
+	case provider.ReasoningEffortMax:
+		return anthropic.OutputConfigEffortMax
 	}
 	return ""
 }
@@ -376,9 +378,9 @@ func (p *Provider) resolveEffort(rc *provider.ReasoningConfig) anthropic.OutputC
 // that think by default (Opus 5, Fable 5) still think when it is omitted.
 func (p *Provider) wantsThinking(rc *provider.ReasoningConfig) bool {
 	if rc != nil {
-		return rc.Effort != provider.ReasoningEffortNone || rc.BudgetTokens > 0
+		return rc.Effort != provider.ReasoningEffortNone || rc.BudgetTokens > 0 || rc.IncludeInOutput
 	}
-	return p.defaultBudgetTokens > 0 || p.effort != ""
+	return p.defaultBudgetTokens > 0 || p.effort != "" || p.includeReasoning
 }
 
 // resolveCaps returns the capabilities for a model, with provider-level
@@ -417,10 +419,9 @@ func (p *Provider) applyModelParams(params *anthropic.MessageNewParams, rc *prov
 		params.TopK = param.Opt[int64]{}
 	}
 
-	if caps.effort {
-		if e := p.resolveEffort(rc); e != "" {
-			params.OutputConfig.Effort = e
-		}
+	disabled := rc != nil && rc.Effort == provider.ReasoningEffortDisabled
+	if caps.effort && !disabled {
+		params.OutputConfig.Effort = p.resolveEffort(rc)
 	}
 
 	// Forced tool use ("any" / "tool") is a 400 on Opus 5.5 and Fable /
@@ -428,6 +429,13 @@ func (p *Provider) applyModelParams(params *anthropic.MessageNewParams, rc *prov
 	// picks one when the prompt calls for it.
 	if caps.rejectsForcedTools && (params.ToolChoice.OfAny != nil || params.ToolChoice.OfTool != nil) {
 		params.ToolChoice = anthropic.ToolChoiceUnionParam{OfAuto: &anthropic.ToolChoiceAutoParam{}}
+	}
+
+	if disabled {
+		if caps.thinking != thinkingLegacyBudget {
+			params.Thinking.OfDisabled = &anthropic.ThinkingConfigDisabledParam{}
+		}
+		return
 	}
 
 	switch caps.thinking {

@@ -366,7 +366,7 @@ func familyPrefix(model, key string) bool {
 // cross-region inference profile prepends a geo on top of that
 // ("us.anthropic.<id>"). Stripping them lets one pricing entry serve the
 // first-party id and every platform spelling of it.
-var idPrefixes = []string{"us.", "eu.", "apac.", "us-gov.", "anthropic."}
+var idPrefixes = []string{"us.", "eu.", "apac.", "us-gov.", "global.", "anthropic."}
 
 // normalizeModelID strips platform routing prefixes so a Bedrock or Vertex
 // id resolves to the same pricing entry as the first-party one. Returns

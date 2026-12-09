@@ -20,6 +20,7 @@ import (
 
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
+	"github.com/openai/openai-go/v3/packages/param"
 	"github.com/openai/openai-go/v3/shared"
 )
 
@@ -145,9 +146,7 @@ func WithAPIKeys(keys ...string) Option {
 	}
 }
 
-// WithReasoningEffort sets the default reasoning_effort for o-series and
-// gpt-5 models. Maps from provider.ReasoningEffort to the SDK's enum.
-// Non-reasoning models silently ignore this.
+// WithReasoningEffort sets the default effort for reasoning models.
 func WithReasoningEffort(e provider.ReasoningEffort) Option {
 	return func(p *Provider) { p.reasoningEffort = toSDKEffort(e) }
 }
@@ -181,21 +180,26 @@ func WithProviderID(id string) Option {
 	}
 }
 
-// toSDKEffort maps our provider-neutral enum onto the openai-go SDK's
-// shared.ReasoningEffort. Unknown values become the zero value (omitted).
-// "minimal" is gpt-5 only — we send it through; older models will 400.
 func toSDKEffort(e provider.ReasoningEffort) shared.ReasoningEffort {
 	switch e {
-	case provider.ReasoningEffortLow:
-		return shared.ReasoningEffortLow
-	case provider.ReasoningEffortMedium:
-		return shared.ReasoningEffortMedium
-	case provider.ReasoningEffortHigh:
-		return shared.ReasoningEffortHigh
-	case provider.ReasoningEffortMinimal:
-		return shared.ReasoningEffort("minimal")
+	case provider.ReasoningEffortDisabled, provider.ReasoningEffortMinimal,
+		provider.ReasoningEffortLow, provider.ReasoningEffortMedium,
+		provider.ReasoningEffortHigh, provider.ReasoningEffortXHigh, provider.ReasoningEffortMax:
+		return shared.ReasoningEffort(e)
+	default:
+		return ""
 	}
-	return ""
+}
+
+func supportsTemperature(model string, effort shared.ReasoningEffort) bool {
+	switch {
+	case strings.HasPrefix(model, "gpt-6.2-"):
+		return false
+	case strings.HasPrefix(model, "gpt-6-"), strings.HasPrefix(model, "gpt-6.1-"):
+		return effort == shared.ReasoningEffortNone
+	default:
+		return true
+	}
 }
 
 // NewProvider creates an OpenAI provider with the given API key.
@@ -355,6 +359,10 @@ func (p *Provider) applyReasoningAndExtras(params *openai.ChatCompletionNewParam
 		}
 	} else if eff := p.openModel.effectiveEffort(fallbackEffort); eff != "" {
 		params.ReasoningEffort = shared.ReasoningEffort(eff)
+	}
+
+	if !supportsTemperature(string(params.Model), params.ReasoningEffort) {
+		params.Temperature = param.Opt[float64]{}
 	}
 
 	if len(extra) > 0 {

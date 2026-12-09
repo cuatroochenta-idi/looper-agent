@@ -991,7 +991,7 @@ func main() {
 	cwdFlag := flag.String("cwd", ".", "Working directory — tool ops scoped here")
 	noApprove := flag.Bool("no-approve", false, "Skip approval prompts (dangerous — use disposable dirs)")
 	apiKey := flag.String("api-key", "", "API key (only needed for hosted providers)")
-	effort := flag.String("reasoning", "", "Reasoning effort: low|medium|high (empty=off; only meaningful on reasoning models)")
+	effort := flag.String("reasoning", "", "Reasoning effort: none|minimal|low|medium|high|xhigh|max (empty uses the default)")
 	showThinking := flag.Bool("show-thinking", false, "Surface the model's thinking trace in the TUI as a faint bubble")
 	flag.Parse()
 

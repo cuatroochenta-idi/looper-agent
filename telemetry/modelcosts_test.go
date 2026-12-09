@@ -28,6 +28,8 @@ func TestDefaultCosts_ReleasesResolveToOwnRow(t *testing.T) {
 		wantWrite                   float64
 	}{
 		// OpenAI gpt-6 family.
+		{"openai", "gpt-6.2-astra", 8.00, 40.00, 0.40, 10.00},
+		{"openai", "gpt-6.2-sol", 2.00, 10.00, 0.10, 2.50},
 		{"openai", "gpt-6-astra", 10.00, 50.00, 1.00, 12.50},
 		{"openai", "gpt-6-sol", 2.00, 10.00, 0.20, 2.50},
 		{"openai", "gpt-6-luna", 0.10, 0.50, 0.01, 0.125},
@@ -52,6 +54,9 @@ func TestDefaultCosts_ReleasesResolveToOwnRow(t *testing.T) {
 		{"anthropic", "claude-opus-5", 5.00, 25.00, 0.50, 6.25},
 		{"anthropic", "claude-sonnet-5-5", 2.00, 10.00, 0.10, 2.50},
 		{"anthropic", "claude-haiku-5-5", 0.10, 0.50, 0.01, 0.125},
+		{"anthropic", "global.anthropic.claude-fable-5-2", 8.00, 40.00, 0.20, 10.00},
+		{"anthropic", "claude-fable-5-2", 8.00, 40.00, 0.20, 10.00},
+		{"anthropic", "claude-mythos-5-2", 8.00, 40.00, 0.20, 10.00},
 		{"anthropic", "claude-fable-5-1", 10.00, 50.00, 0.25, 12.50},
 		{"anthropic", "anthropic.claude-fable-5-1", 10.00, 50.00, 0.25, 12.50},
 		{"anthropic", "claude-mythos-5-1", 10.00, 50.00, 0.25, 12.50},
@@ -63,6 +68,9 @@ func TestDefaultCosts_ReleasesResolveToOwnRow(t *testing.T) {
 
 		// Gemini Flash releases; no cache-write bucket, so the 1.25x
 		// fallback applies to a write the provider never reports.
+		{"google", "gemini-4-carbon", 4.00, 20.00, 0.20, 5.00},
+		{"google", "gemini-4-neon", 3.00, 15.00, 0.15, 3.75},
+		{"google", "gemini-4-hydrogen", 1.50, 7.50, 0.075, 1.875},
 		{"google", "gemini-3.7-flash", 0.75, 3.75, 0.075, 0.9375},
 		{"google", "gemini-3.8-flash", 0.75, 3.75, 0.075, 0.9375},
 		{"google", "gemini-3-flash-preview", 0.50, 3.00, 0.05, 0.625},
@@ -100,6 +108,8 @@ func TestDefaultCosts_LongContextTiers(t *testing.T) {
 		wantIn, wantOut, wantCached float64
 		wantWrite                   float64
 	}{
+		{"openai", "gpt-6.2-astra", 272_001, 16.00, 60.00, 0.80, 20.00},
+		{"openai", "gpt-6.2-sol", 272_001, 4.00, 15.00, 0.20, 5.00},
 		{"openai", "gpt-6-luna", 272_000, 0.10, 0.50, 0.01, 0.125},
 		{"openai", "gpt-6-luna", 272_001, 0.20, 0.75, 0.02, 0.25},
 		{"openai", "gpt-6-sol", 400_000, 4.00, 15.00, 0.40, 5.00},
