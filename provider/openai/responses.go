@@ -19,7 +19,6 @@ package openai
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -255,11 +254,6 @@ func buildResponsesInput(messages []message.Message) responses.ResponseInputPara
 	return items
 }
 
-// buildResponsesUserMessage translates a universal user message into a
-// responses input item. Pure-text messages take the fast path (plain
-// string content); multi-modal messages emit a content list. Part support
-// mirrors the chat translator exactly: text and images only, PartFile /
-// PartAudio are skipped silently rather than refusing the whole message.
 func buildResponsesUserMessage(msg message.Message) responses.ResponseInputItemUnionParam {
 	if isPureText(msg) {
 		return responses.ResponseInputItemParamOfMessage(textOf(msg), responses.EasyInputMessageRoleUser)
@@ -274,10 +268,16 @@ func buildResponsesUserMessage(msg message.Message) responses.ResponseInputItemU
 		case message.PartImageURL:
 			parts = append(parts, responsesImagePart(pt.URL))
 		case message.PartImage:
-			dataURL := "data:" + pt.MimeType + ";base64," + base64.StdEncoding.EncodeToString(pt.Data)
-			parts = append(parts, responsesImagePart(dataURL))
-			// PartFile / PartAudio fall through — parity with the chat
-			// translator's buildUserMessage, which skips them silently.
+			parts = append(parts, responsesImagePart(inlineDataURL(pt)))
+		case message.PartFile:
+			if pt.MimeType == message.MIMETypePDF {
+				parts = append(parts, responses.ResponseInputContentUnionParam{
+					OfInputFile: &responses.ResponseInputFileParam{
+						Filename: openai.String(pdfFilename(pt.Name)),
+						FileData: openai.String(inlineDataURL(pt)),
+					},
+				})
+			}
 		}
 	}
 	return responses.ResponseInputItemParamOfMessage(parts, responses.EasyInputMessageRoleUser)

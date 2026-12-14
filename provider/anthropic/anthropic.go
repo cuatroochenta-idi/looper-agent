@@ -903,6 +903,9 @@ type Translator struct {
 	rejected         rejectedThinking
 }
 
+// SupportsPDF reports wire support. The selected model must also accept PDFs.
+func (*Translator) SupportsPDF() bool { return true }
+
 // ToNative converts universal messages to Anthropic format for the
 // translator's model. See build.
 func (t *Translator) ToNative(systemPrompt string, messages []message.Message, tools []*tool.Tool) any {
@@ -1189,7 +1192,7 @@ func buildUserBlocks(msg message.Message) []anthropic.ContentBlockParamUnion {
 				p.MimeType, base64.StdEncoding.EncodeToString(p.Data),
 			))
 		case message.PartFile:
-			if p.MimeType == "application/pdf" {
+			if p.MimeType == message.MIMETypePDF {
 				block := anthropic.NewDocumentBlock(anthropic.Base64PDFSourceParam{Data: base64.StdEncoding.EncodeToString(p.Data)})
 				if p.Name != "" {
 					block.OfDocument.Title = anthropic.String(p.Name)

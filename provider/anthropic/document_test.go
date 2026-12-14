@@ -38,6 +38,9 @@ func TestChatSendsInlinePDF(t *testing.T) {
 
 	pdf := []byte("%PDF-1.4\n%\xff\xfe\n%%EOF")
 	p := NewProvider("test-key", WithBaseURL(srv.URL))
+	if !p.translator.SupportsPDF() {
+		t.Fatal("translator must advertise PDF support")
+	}
 	_, err := p.Chat(t.Context(), provider.LLMRequest{Messages: []message.Message{
 		message.NewUserMessageWithParts(message.TextPart("Summarize the attachment"), message.FilePart("fixture.pdf", "application/pdf", pdf)),
 	}})

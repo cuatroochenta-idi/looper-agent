@@ -352,6 +352,9 @@ type Translator struct {
 	temperature float64
 }
 
+// SupportsPDF reports wire support. The selected model must also accept PDFs.
+func (*Translator) SupportsPDF() bool { return true }
+
 // ToNative converts universal messages to Google GenAI Contents and Config.
 // Returns a genaiRequest wrapper to carry both contents and config via any.
 func (t *Translator) ToNative(systemPrompt string, messages []message.Message, tools []*tool.Tool) any {

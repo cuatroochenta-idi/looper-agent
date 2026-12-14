@@ -1,5 +1,8 @@
 package message
 
+// MIMETypePDF identifies an inline PDF passed with FilePart.
+const MIMETypePDF = "application/pdf"
+
 // PartType discriminates between the kinds of payload a Part can carry.
 // Each provider translator inspects the type and emits the corresponding
 // native content block (OpenAI content arrays, Anthropic content blocks,

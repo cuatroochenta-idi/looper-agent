@@ -664,6 +664,9 @@ type Translator struct {
 	openModel *OpenModelReasoning
 }
 
+// SupportsPDF reports wire support. The selected model must also accept PDFs.
+func (*Translator) SupportsPDF() bool { return true }
+
 // ToNative converts universal messages to OpenAI's chat completion params.
 // The system prompt is injected as the first message (NOT from History).
 func (t *Translator) ToNative(systemPrompt string, messages []message.Message, tools []*tool.Tool) any {
@@ -764,12 +767,18 @@ func (t *Translator) ToNative(systemPrompt string, messages []message.Message, t
 	return params
 }
 
-// buildUserMessage translates a universal user message into an OpenAI
-// ChatCompletionMessageParamUnion. Pure-text messages take the legacy
-// fast path (plain string content) so we don't regress the wire shape
-// users have relied on for billing and trace expectations. Multi-modal
-// messages (any non-text Part) emit OpenAI's content array form, with
-// inline images rendered as base64 data URLs.
+func inlineDataURL(p message.Part) string {
+	return "data:" + p.MimeType + ";base64," + base64.StdEncoding.EncodeToString(p.Data)
+}
+
+func pdfFilename(name string) string {
+	if strings.TrimSpace(name) == "" {
+		return "document.pdf"
+	}
+	return name
+}
+
+// Preserve the plain string wire format for text-only messages.
 func buildUserMessage(msg message.Message) openai.ChatCompletionMessageParamUnion {
 	if isPureText(msg) {
 		return openai.UserMessage(textOf(msg))
@@ -786,13 +795,16 @@ func buildUserMessage(msg message.Message) openai.ChatCompletionMessageParamUnio
 				openai.ChatCompletionContentPartImageImageURLParam{URL: p.URL},
 			))
 		case message.PartImage:
-			dataURL := "data:" + p.MimeType + ";base64," + base64.StdEncoding.EncodeToString(p.Data)
 			parts = append(parts, openai.ImageContentPart(
-				openai.ChatCompletionContentPartImageImageURLParam{URL: dataURL},
+				openai.ChatCompletionContentPartImageImageURLParam{URL: inlineDataURL(p)},
 			))
-			// PartFile / PartAudio fall through — only newer chat models accept
-			// them and the SDK requires extra plumbing; skip silently for now
-			// instead of refusing the whole message.
+		case message.PartFile:
+			if p.MimeType == message.MIMETypePDF {
+				parts = append(parts, openai.FileContentPart(openai.ChatCompletionContentPartFileFileParam{
+					Filename: openai.String(pdfFilename(p.Name)),
+					FileData: openai.String(inlineDataURL(p)),
+				}))
+			}
 		}
 	}
 	return openai.UserMessage(parts)
