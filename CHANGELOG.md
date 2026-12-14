@@ -4,6 +4,20 @@ All notable changes to Looper Agent are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org).
 
+## [v1.12.0] — 2026-12-15
+
+### Added
+
+- Inline PDF input for Anthropic Messages, OpenAI Responses and OpenAI
+  Chat Completions. Attachments keep their position among text and images.
+- `message.MIMETypePDF` and `SupportsPDF() bool` on the Anthropic, OpenAI
+  and Google translators. These report encoding support independently
+  of the selected model or gateway.
+
+### Changed
+
+- Updated Google Gen AI to v1.82.0. Gemini continues to send inline documents.
+
 ## [v1.11.0] — 2026-12-09
 
 ### Added

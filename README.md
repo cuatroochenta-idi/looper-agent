@@ -672,12 +672,24 @@ Part constructors:
 - `TextPart(s)` — plain text. Multiple text parts are concatenated for legacy `Content` field.
 - `ImageURLPart(url)` — remote image.
 - `ImagePart(mime, data)` — inline bytes (base64 on the wire).
-- `FilePart(name, mime, data)` — documents (PDF, CSV). On Anthropic, use `application/pdf` for an inline PDF.
+- `FilePart(name, mime, data)` — inline document bytes and a filename hint.
 - `AudioPart(mime, data)` — audio inputs (gpt-4o-audio, Gemini).
 
-Each provider's Translator emits the right native shape — OpenAI content
-arrays, Anthropic content blocks, Gemini Parts. Pure-text messages use the
-fast path so the wire shape doesn't change for legacy callers.
+Pass raw PDF bytes as `message.FilePart("report.pdf", message.MIMETypePDF, data)`.
+Each built-in translator exposes `SupportsPDF() bool` to report that it can
+encode the attachment. Choose a PDF-capable model and endpoint, including
+any fallback or OpenAI-compatible gateway.
+
+| API | Inline PDF part |
+| --- | --- |
+| [Anthropic Messages](https://platform.claude.com/docs/en/build-with-claude/pdf-support) | `document` with a base64 source and optional title |
+| [OpenAI Responses](https://developers.openai.com/api/docs/guides/file-inputs) | `input_file` with `filename` and `file_data` |
+| [OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) | `file` with nested `filename` and `file_data` |
+| [Google Gemini](https://ai.google.dev/gemini-api/docs/document-processing) | `inlineData` with MIME type and data |
+
+Use the exact MIME type `application/pdf`. The OpenAI and Anthropic
+translators omit other file types. OpenAI uses `document.pdf` if the
+filename is blank. Google forwards other file types as inline data.
 
 ---
 
