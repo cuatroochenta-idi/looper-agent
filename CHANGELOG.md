@@ -4,6 +4,14 @@ All notable changes to Looper Agent are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org).
 
+## [v1.12.1] — 2026-12-15
+
+### Security
+
+- Updated klauspost/compress to v1.20.2, gRPC to v1.83.1, OpenTelemetry
+  to v1.47.0 and AWS eventstream to v1.7.8 to address dependency advisories.
+  The public provider APIs and minimum Go version are unchanged.
+
 ## [v1.12.0] — 2026-12-15
 
 ### Added
