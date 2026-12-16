@@ -4,6 +4,18 @@ All notable changes to Looper Agent are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org).
 
+## [v1.12.2] — 2026-12-16
+
+### Fixed
+
+- OpenAI Responses streams now finish at the terminal event. Empty streams
+  and streams that close before that event report an unexpected EOF so
+  callers can recover without accepting partial output.
+- The panel reads explicit tool outcomes and falls back to text detection
+  for older traces. It shows elapsed time from the call to its result.
+- Runs stopped by a tool now have a label, filter and separate count in
+  the dashboard. The failure filter uses the status emitted by the loop.
+
 ## [v1.12.1] — 2026-12-15
 
 ### Security
