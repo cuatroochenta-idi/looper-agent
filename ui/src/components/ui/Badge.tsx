@@ -46,6 +46,8 @@ export function Badge(props: BadgeProps) {
 export const STATUS_TONE: Record<RunStatus, BadgeTone> = {
   running: "info",
   completed: "success",
+  halted_by_tool: "success",
+  error: "danger",
   errored: "danger",
   unknown: "muted",
 };
@@ -54,6 +56,8 @@ export const STATUS_TONE: Record<RunStatus, BadgeTone> = {
 export const STATUS_LABEL: Record<RunStatus, string> = {
   running: "running",
   completed: "done",
+  halted_by_tool: "stopped by tool",
+  error: "failed",
   errored: "failed",
   unknown: "unknown",
 };

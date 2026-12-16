@@ -57,3 +57,28 @@ func TestStepDataFrom_OmitsEmptyReasoningAndLatency(t *testing.T) {
 		}
 	}
 }
+
+func TestStepDataFrom_ToolErrorSignal(t *testing.T) {
+	for _, tc := range []struct {
+		step loop.Step
+		want string
+	}{
+		{loop.Step{Type: loop.StepToolResult, IsError: true}, "true"},
+		{loop.Step{Type: loop.StepToolResult}, "false"},
+		{loop.Step{Type: loop.StepToolCall}, ""},
+	} {
+		raw, err := json.Marshal(stepDataFrom(tc.step))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &fields); err != nil {
+			t.Fatal(err)
+		}
+
+		if got := string(fields["is_error"]); got != tc.want {
+			t.Errorf("%s is_error=%q, want %q", raw, got, tc.want)
+		}
+	}
+}

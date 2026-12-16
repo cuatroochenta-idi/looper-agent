@@ -109,6 +109,7 @@ type ToolCallView struct {
 	ID            string          `json:"id"`
 	Name          string          `json:"name"`
 	ArgsJSON      string          `json:"args_json"`
+	StartedAt     time.Time       `json:"started_at,omitzero"`
 	Result        *ToolResultView `json:"result,omitempty"`
 	SpawnedRunIDs []string        `json:"spawned_run_ids"`
 }
@@ -125,6 +126,7 @@ type SummaryResponse struct {
 	TotalRuns     int     `json:"total_runs"`
 	Running       int     `json:"running"`
 	Completed     int     `json:"completed"`
+	HaltedByTool  int     `json:"halted_by_tool"`
 	Errored       int     `json:"errored"`
 	Unknown       int     `json:"unknown"`
 	TotalUSD      float64 `json:"total_usd"`
@@ -630,6 +632,7 @@ func (s *Server) runDetail(run *RunRecord, childIndex map[string][]*RunRecord, r
 				ID:            tn.Call.ToolCallID,
 				Name:          tn.Call.ToolName,
 				ArgsJSON:      tn.Call.ToolArgs,
+				StartedAt:     tn.Call.At,
 				SpawnedRunIDs: spawnByTool[tn.Call.ToolCallID],
 			}
 			if tc.SpawnedRunIDs == nil {
@@ -857,6 +860,7 @@ func timelineStepFrom(step StepEvent) TimelineStep {
 		ToolArgs:         step.ToolArgs,
 		ToolCallID:       step.ToolCallID,
 		Err:              step.Err,
+		IsError:          step.IsError,
 		At:               time.Now(),
 		InputTokens:      step.InputTokens,
 		OutputTokens:     step.OutputTokens,

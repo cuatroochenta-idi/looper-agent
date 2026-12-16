@@ -41,6 +41,7 @@ function computeSummary(items: RunListItem[]): Summary {
     total_runs: items.length,
     running: 0,
     completed: 0,
+    halted_by_tool: 0,
     errored: 0,
     unknown: 0,
     total_usd: 0,
@@ -55,7 +56,7 @@ function computeSummary(items: RunListItem[]): Summary {
     if (r.cost_estimated) s.cost_estimated = true;
   }
   for (const r of items) {
-    s[r.status] += 1;
+    s[r.status === "error" ? "errored" : r.status] += 1;
     s.total_tokens += r.tokens;
     turnsTotal += r.turns;
   }

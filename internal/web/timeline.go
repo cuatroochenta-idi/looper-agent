@@ -17,25 +17,23 @@ type ToolCallNode struct {
 	Result *TimelineStep
 }
 
-// HasError reports whether this tool call carries a recognised error
-// signal: an explicit Err field on the result, a JSON envelope that the
-// agent commonly emits for failed tools (`{"ok":false,...}`, `{"error":...}`,
-// `{"status":"error"}`), or a leading "error:" / "Error:" prefix in the
-// result text. Tool results that look like an error highlight the node in
-// the danger palette so operators can scan a noisy trace and spot them.
+// HasError falls back to text only for traces without an explicit tool outcome.
 func (n ToolCallNode) HasError() bool {
 	if n.Result == nil {
 		return false
 	}
+
 	if n.Result.Err != "" {
 		return true
 	}
+
+	if n.Result.IsError != nil {
+		return *n.Result.IsError
+	}
+
 	return looksLikeToolError(n.Result.Content)
 }
 
-// looksLikeToolError uses cheap heuristics — no full JSON parse — to flag
-// tool results that the model and the loop should treat as failures even
-// though the wire protocol doesn't surface a dedicated error channel.
 func looksLikeToolError(content string) bool {
 	t := strings.TrimSpace(content)
 	if t == "" {

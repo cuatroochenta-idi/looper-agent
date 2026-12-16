@@ -1,6 +1,6 @@
 import { Show } from "solid-js";
 import { cn } from "../ui/cn";
-import { Badge, STATUS_LABEL } from "../ui/Badge";
+import { Badge, STATUS_LABEL, STATUS_TONE } from "../ui/Badge";
 import { RunStatusDot } from "./RunStatusDot";
 import { ModelChip } from "./ModelChip";
 import { CostChip } from "./CostChip";
@@ -12,6 +12,8 @@ import { clock, shortId, tokens } from "../../lib/format";
 const RAIL: Record<RunListItem["status"], string> = {
   running: "before:bg-info",
   completed: "before:bg-success",
+  halted_by_tool: "before:bg-success",
+  error: "before:bg-danger",
   errored: "before:bg-danger",
   unknown: "before:bg-faint",
 };
@@ -51,9 +53,9 @@ export function RunCard(props: {
             "text-[11px] font-medium uppercase tracking-wide",
             r().status === "running"
               ? "text-info"
-              : r().status === "completed"
+              : STATUS_TONE[r().status] === "success"
                 ? "text-success"
-                : r().status === "errored"
+                : STATUS_TONE[r().status] === "danger"
                   ? "text-danger"
                   : "text-faint",
           )}

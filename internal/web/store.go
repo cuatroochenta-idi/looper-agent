@@ -85,7 +85,7 @@ func (s *Store) AppendStep(id string, step TimelineStep) {
 }
 
 // Counts returns counters for the sidebar filter pills.
-func (s *Store) Counts() (all, running, completed, errored, unknown int) {
+func (s *Store) Counts() (all, running, completed, halted, errored, unknown int) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	all = len(s.runs)
@@ -95,6 +95,8 @@ func (s *Store) Counts() (all, running, completed, errored, unknown int) {
 			running++
 		case RunCompleted:
 			completed++
+		case RunHaltedByTool:
+			halted++
 		case RunError:
 			errored++
 		case RunUnknown:

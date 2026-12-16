@@ -39,6 +39,7 @@ type stepPayload struct {
 	ToolArgs         string `json:"tool_args,omitempty"`
 	ToolCallID       string `json:"tool_call_id,omitempty"`
 	Err              string `json:"err,omitempty"`
+	IsError          *bool  `json:"is_error,omitempty"`
 	InputTokens      int    `json:"input_tokens,omitempty"`
 	OutputTokens     int    `json:"output_tokens,omitempty"`
 	CachedTokens     int    `json:"cached_tokens,omitempty"`
@@ -214,6 +215,7 @@ func (s *Server) IngestEvent(ev TraceEvent) error {
 			ToolArgs:         d.ToolArgs,
 			ToolCallID:       d.ToolCallID,
 			Err:              d.Err,
+			IsError:          d.IsError,
 			At:               ev.Ts,
 			InputTokens:      d.InputTokens,
 			OutputTokens:     d.OutputTokens,

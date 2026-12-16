@@ -36,9 +36,10 @@ export function Dashboard() {
           value={<Show when={s()} fallback={<Skel />}>{s()!.total_runs}</Show>}
           hint={
             <Show when={s()}>
-              <span class="flex items-center gap-2 text-[11px]">
+              <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
                 <span class="text-info">{s()!.running} running</span>
                 <span class="text-success">{s()!.completed} done</span>
+                <Show when={s()!.halted_by_tool > 0}><span class="text-success">{s()!.halted_by_tool} stopped by tool</span></Show>
                 <Show when={s()!.errored > 0}><span class="text-danger">{s()!.errored} failed</span></Show>
               </span>
             </Show>

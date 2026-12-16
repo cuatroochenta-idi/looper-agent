@@ -79,6 +79,8 @@ func (m memoryReader) Summary(_ context.Context, since time.Time) (SummaryRespon
 			resp.Running++
 		case RunCompleted:
 			resp.Completed++
+		case RunHaltedByTool:
+			resp.HaltedByTool++
 		case RunError:
 			resp.Errored++
 		case RunUnknown:

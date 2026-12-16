@@ -4,6 +4,8 @@ import type { RunStatus } from "../../lib/api/types";
 const color: Record<RunStatus, string> = {
   running: "bg-info",
   completed: "bg-success",
+  halted_by_tool: "bg-success",
+  error: "bg-danger",
   errored: "bg-danger",
   unknown: "bg-faint",
 };

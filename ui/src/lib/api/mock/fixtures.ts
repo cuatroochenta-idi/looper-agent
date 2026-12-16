@@ -497,7 +497,7 @@ const runErr: RunDetail = {
   project: "infra",
   input_preview: "Deploy the panel build to the staging cluster",
   output_preview: "Failed: image push rejected (unauthorized to registry).",
-  status: "errored",
+  status: "error",
   turns: 2,
   started_at: iso(48 * M),
   ended_at: iso(47 * M),

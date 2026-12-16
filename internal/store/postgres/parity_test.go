@@ -36,14 +36,14 @@ func parityEvents(now time.Time) []web.TraceEvent {
 	}
 	return []web.TraceEvent{
 		ev("run_start", "old", at(-180), map[string]any{"input": "an old question", "started_at": at(-180).Format(time.RFC3339Nano)}, sess("s-old")),
-		ev("run_end", "old", at(-179), map[string]any{"output": "old answer", "status": "completed", "turns": 1, "total_usd": 0.5, "providers": provider("haiku", 0.5)}),
+		ev("run_end", "old", at(-179), map[string]any{"output": "old answer", "status": "halted_by_tool", "turns": 1, "total_usd": 0.5, "providers": provider("haiku", 0.5)}),
 
 		ev("run_start", "turn-1", at(-40), map[string]any{"input": "  build me an invoice app  ", "system_prompt": "be helpful", "started_at": at(-40).Format(time.RFC3339Nano)}, sess("s1")),
 		ev("step", "turn-1", at(-39), map[string]any{"kind": "tool_call", "turn": 0, "tool_name": "spawn", "tool_call_id": "tc1", "tool_args": `{"task":"x"}`}),
 		ev("run_start", "sub-1", at(-38), map[string]any{"input": "research invoices", "started_at": at(-38).Format(time.RFC3339Nano)}, sess("s1"), child),
 		ev("step", "sub-1", at(-37), map[string]any{"kind": "final_response", "turn": 0, "content": "found it"}),
 		ev("run_end", "sub-1", at(-36), map[string]any{"output": "found it", "status": "completed", "turns": 1, "total_usd": 0.25, "cost_estimated": true, "providers": provider("haiku", 0.25)}),
-		ev("step", "turn-1", at(-35), map[string]any{"kind": "tool_result", "turn": 0, "tool_call_id": "tc1", "content": "found it"}),
+		ev("step", "turn-1", at(-35), map[string]any{"kind": "tool_result", "turn": 0, "tool_call_id": "tc1", "content": "found it", "is_error": true}),
 		ev("step", "turn-1", at(-34), map[string]any{"kind": "final_response", "turn": 1, "content": "here is your app"}),
 		ev("run_end", "turn-1", at(-33), map[string]any{"status": "completed", "turns": 2, "total_usd": 1.5, "input_tokens": 300, "output_tokens": 50, "providers": provider("sonnet", 1.5), "fallback_calls": 1}),
 

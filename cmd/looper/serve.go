@@ -434,6 +434,7 @@ func toWebStep(s loop.Step) web.StepEvent {
 		out.Kind = web.StepKindToolCall
 	case loop.StepToolResult:
 		out.Kind = web.StepKindToolResult
+		out.IsError = new(s.IsError)
 	case loop.StepFinalResponse:
 		out.Kind = web.StepKindFinal
 	case loop.StepError:

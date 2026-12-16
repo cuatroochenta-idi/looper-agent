@@ -1,7 +1,7 @@
 // Typed mirror of docs/tasks/2026-07-10_api_contract.md.
 // Field names are kept snake_case exactly as they arrive on the wire.
 
-export type RunStatus = "running" | "completed" | "errored" | "unknown";
+export type RunStatus = "running" | "completed" | "halted_by_tool" | "error" | "errored" | "unknown";
 export type RunKind = "run" | "subagent";
 export type ChatRole = "user" | "agent";
 
@@ -9,6 +9,7 @@ export interface Summary {
   total_runs: number;
   running: number;
   completed: number;
+  halted_by_tool: number;
   errored: number;
   unknown: number;
   total_usd: number;
@@ -76,6 +77,7 @@ export interface ToolCall {
   id: string;
   name: string;
   args_json: string;
+  started_at?: string;
   result?: ToolResult;
   spawned_run_ids: string[];
 }

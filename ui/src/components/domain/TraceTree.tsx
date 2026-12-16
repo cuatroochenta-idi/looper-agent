@@ -73,7 +73,7 @@ export function TraceTree(props: {
           <p class="whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-danger">{d().error}</p>
         </TraceNode>
       </Show>
-      <Show when={!d().error && d().output && d().status === "completed"}>
+      <Show when={!d().error && d().output && (d().status === "completed" || d().status === "halted_by_tool")}>
         <TraceNode kind="final" tone="success" defaultOpen={depth === 0} preview={<span>produced a final response</span>}>
           <p class="whitespace-pre-wrap text-[12.5px] leading-relaxed text-text/90">{d().output}</p>
         </TraceNode>

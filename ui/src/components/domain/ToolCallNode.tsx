@@ -30,7 +30,7 @@ export function ToolCallNode(props: { call: ToolCall; children?: JSX.Element }) 
             <Badge tone="accent" class="shrink-0">↳ {props.call.spawned_run_ids.length} spawned</Badge>
           </Show>
           <span class="font-mono text-[10.5px] text-faint">
-            {running() ? "executing…" : `took ${duration(props.call.result!.at, props.call.result!.at)}`}
+            {running() ? "executing…" : props.call.started_at && `elapsed ${duration(props.call.started_at, props.call.result!.at)}`}
           </span>
         </span>
       }

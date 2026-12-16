@@ -4,14 +4,14 @@ import type { RunListItem } from "../api/types";
 import { range, sinceParam } from "./timeRange";
 import { debounce, sseHub } from "./sseHub";
 
-export type StatusFilter = "" | "running" | "completed" | "errored" | "unknown";
+export type StatusFilter = "" | RunListItem["status"];
 
-// Filter pills mirror the legacy panel: all / running / done / failed / unknown.
 export const STATUS_PILLS: { id: StatusFilter; label: string }[] = [
   { id: "", label: "all" },
   { id: "running", label: "running" },
   { id: "completed", label: "done" },
-  { id: "errored", label: "failed" },
+  { id: "halted_by_tool", label: "stopped by tool" },
+  { id: "error", label: "failed" },
   { id: "unknown", label: "unknown" },
 ];
 

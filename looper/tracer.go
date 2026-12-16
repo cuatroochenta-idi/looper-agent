@@ -91,6 +91,7 @@ type StepData struct {
 	ToolArgs         string `json:"tool_args,omitempty"`
 	ToolCallID       string `json:"tool_call_id,omitempty"`
 	Err              string `json:"err,omitempty"`
+	IsError          *bool  `json:"is_error,omitempty"`
 	InputTokens      int    `json:"input_tokens,omitempty"`
 	OutputTokens     int    `json:"output_tokens,omitempty"`
 	CachedTokens     int    `json:"cached_tokens,omitempty"`
@@ -362,6 +363,10 @@ func stepDataFrom(s loop.Step) StepData {
 		FirstChunkMs: s.FirstChunkMs,
 		LatencyMs:    s.LatencyMs,
 	}
+	if s.Type == loop.StepToolResult {
+		out.IsError = new(s.IsError)
+	}
+
 	if s.Error != nil {
 		out.Err = s.Error.Error()
 	}

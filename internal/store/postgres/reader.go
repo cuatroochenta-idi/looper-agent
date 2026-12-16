@@ -64,6 +64,7 @@ SELECT coalesce(sum(total_usd), 0), coalesce(bool_or(cost_estimated), false), co
 	count(*) FILTER (WHERE top),
 	count(*) FILTER (WHERE top AND status = 'running'),
 	count(*) FILTER (WHERE top AND status = 'completed'),
+	count(*) FILTER (WHERE top AND status = 'halted_by_tool'),
 	count(*) FILTER (WHERE top AND status = 'error'),
 	count(*) FILTER (WHERE top AND status = 'unknown'),
 	coalesce(sum(turns) FILTER (WHERE top), 0)
@@ -138,7 +139,7 @@ func (p *Postgres) Summary(ctx context.Context, since time.Time) (web.SummaryRes
 	var turnSum int
 	if err := p.pool.QueryRow(ctx, summarySQL, since).Scan(
 		&resp.TotalUSD, &resp.CostEstimated, &resp.TotalTokens,
-		&resp.TotalRuns, &resp.Running, &resp.Completed, &resp.Errored, &resp.Unknown, &turnSum,
+		&resp.TotalRuns, &resp.Running, &resp.Completed, &resp.HaltedByTool, &resp.Errored, &resp.Unknown, &turnSum,
 	); err != nil {
 		return resp, fmt.Errorf("postgres: summary: %w", err)
 	}

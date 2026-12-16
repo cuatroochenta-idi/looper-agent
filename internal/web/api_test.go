@@ -293,3 +293,49 @@ func TestAPIRunDetailNotFound(t *testing.T) {
 		t.Fatalf("missing run should 404, got %d", rec.Code)
 	}
 }
+
+func TestAPIToolResultErrorAndTiming(t *testing.T) {
+	srv, _ := NewServer()
+	h := srv.Handler()
+	started := time.Now().UTC().Truncate(time.Millisecond)
+	finished := started.Add(1300 * time.Millisecond)
+	for _, tc := range []struct {
+		name   string
+		fields map[string]any
+		want   bool
+	}{
+		{"rejected", map[string]any{"content": `Tool "x" error: all attempts failed`, "is_error": true}, true},
+		{"accepted", map[string]any{"content": `{"cases":[{"ok":false}]}`, "is_error": false}, false},
+		{"legacy", map[string]any{"content": "Error: bad input"}, true},
+		{"explicit", map[string]any{"err": "execution error"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ingestEvent(t, h, "run_start", tc.name, nil, runStartPayload{})
+			ingestEvent(t, h, "step", tc.name, func(e *TraceEvent) { e.Ts = started }, stepPayload{Kind: "tool_call", ToolCallID: "tc"})
+			tc.fields["kind"] = "tool_result"
+			tc.fields["tool_call_id"] = "tc"
+			ingestEvent(t, h, "step", tc.name, func(e *TraceEvent) { e.Ts = finished }, tc.fields)
+			ingestEvent(t, h, "run_end", tc.name, nil, runEndPayload{Status: "completed"})
+
+			var detail RunDetail
+			getJSON(t, h, "/api/state/runs/"+tc.name, &detail)
+			call := detail.TurnsDetail[0].ToolCalls[0]
+			if call.Result.IsError != tc.want || !call.StartedAt.Equal(started) || !call.Result.At.Equal(finished) {
+				t.Fatalf("unexpected tool call: %+v", call)
+			}
+		})
+	}
+}
+
+func TestAPISummary_HaltedByTool(t *testing.T) {
+	srv, _ := NewServer()
+	h := srv.Handler()
+	ingestEvent(t, h, "run_start", "halt", nil, runStartPayload{})
+	ingestEvent(t, h, "run_end", "halt", nil, runEndPayload{Status: "halted_by_tool"})
+
+	var summary SummaryResponse
+	getJSON(t, h, "/api/state/summary", &summary)
+	if summary.HaltedByTool != 1 || summary.Completed != 0 || summary.Errored != 0 {
+		t.Fatalf("unexpected summary: %+v", summary)
+	}
+}

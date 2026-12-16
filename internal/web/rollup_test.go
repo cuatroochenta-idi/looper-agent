@@ -97,10 +97,11 @@ func TestStoreCounts_includesUnknown(t *testing.T) {
 	store.Add(&RunRecord{ID: "3", Status: RunError})
 	store.Add(&RunRecord{ID: "4", Status: RunUnknown})
 	store.Add(&RunRecord{ID: "5", Status: RunUnknown})
+	store.Add(&RunRecord{ID: "6", Status: RunHaltedByTool})
 
-	all, running, completed, errored, unknown := store.Counts()
-	if all != 5 || running != 1 || completed != 1 || errored != 1 || unknown != 2 {
-		t.Fatalf("counts = all%d run%d done%d err%d unknown%d, want 5/1/1/1/2",
-			all, running, completed, errored, unknown)
+	all, running, completed, halted, errored, unknown := store.Counts()
+	if all != 6 || running != 1 || completed != 1 || halted != 1 || errored != 1 || unknown != 2 {
+		t.Fatalf("counts = all%d run%d done%d halted%d err%d unknown%d, want 6/1/1/1/1/2",
+			all, running, completed, halted, errored, unknown)
 	}
 }

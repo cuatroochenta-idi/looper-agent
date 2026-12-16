@@ -215,7 +215,7 @@ function Bubble(props: { msg: ChatMessage; live: string; active: boolean; onOpen
           isUser()
             ? "rounded-br-[4px] border-accent-line/50 bg-accent-soft/50"
             : "rounded-bl-[4px] border-line bg-card hover:border-line-strong",
-          m().status === "errored" && "border-danger/40 bg-danger-soft/40",
+          (m().status === "error" || m().status === "errored") && "border-danger/40 bg-danger-soft/40",
           props.active && "ring-2 ring-accent/40",
         )}
       >

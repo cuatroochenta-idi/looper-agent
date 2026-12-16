@@ -49,6 +49,7 @@ type StepEvent struct {
 	ToolArgs         string
 	ToolCallID       string
 	Err              string
+	IsError          *bool
 	InputTokens      int
 	OutputTokens     int
 	CachedTokens     int
@@ -94,9 +95,10 @@ type RunFunc func(ctx context.Context, input string) (<-chan StepEvent, <-chan R
 type RunStatus string
 
 const (
-	RunRunning   RunStatus = "running"
-	RunCompleted RunStatus = "completed"
-	RunError     RunStatus = "error"
+	RunRunning      RunStatus = "running"
+	RunCompleted    RunStatus = "completed"
+	RunHaltedByTool RunStatus = "halted_by_tool"
+	RunError        RunStatus = "error"
 	// RunUnknown marks a run the sweeper gave up on: it stayed "running"
 	// with no events past the idle cap, so its outcome is genuinely
 	// unknown (process died or run_end was lost) — distinct from a run
@@ -113,6 +115,7 @@ type TimelineStep struct {
 	ToolArgs         string
 	ToolCallID       string
 	Err              string
+	IsError          *bool `json:",omitempty"`
 	At               time.Time
 	InputTokens      int
 	OutputTokens     int
