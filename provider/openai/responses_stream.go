@@ -10,6 +10,7 @@ package openai
 import (
 	"context"
 	"fmt"
+	"io"
 
 	"github.com/cuatroochenta-idi/looper-agent/provider"
 
@@ -41,19 +42,13 @@ func (p *Provider) chatStreamResponses(ctx context.Context, req provider.LLMRequ
 	includeReasoning := p.shouldIncludeReasoning(req.Reasoning)
 	stream := p.client.Responses.NewStreaming(ctx, params)
 
-	// Synchronous first-event probe — same rationale as ChatStream's
-	// first-chunk probe (see openai.go): the SDK defers the HTTP request
-	// to the first Next() call, so without this a pre-content failure
-	// (400 invalid request, 401 auth, 404 no such model) would be buried
-	// in the final chunk's Error after we already returned (channel, nil),
-	// and FailoverProvider / RetryProvider would stay committed to the
-	// broken inner. Probing shifts no latency: the loop blocks on the
-	// first chunk anyway, and Next() respects ctx cancellation.
-	var pendingEvent *responses.ResponseStreamEventUnion
-	if stream.Next() {
-		e := stream.Current()
-		pendingEvent = &e
-	} else if err := stream.Err(); err != nil {
+	// Retry and failover can still switch providers until ChatStream returns.
+	if !stream.Next() {
+		err := stream.Err()
+		if err == nil {
+			err = io.ErrUnexpectedEOF
+		}
+
 		return nil, fmt.Errorf("openai responses stream: %w", err)
 	}
 
@@ -64,6 +59,8 @@ func (p *Provider) chatStreamResponses(ctx context.Context, req provider.LLMRequ
 
 	go func() {
 		defer close(ch)
+		defer stream.Close()
+
 		var contentBuilder string
 		// finalResp is the full Response embedded in response.completed —
 		// the authoritative source for tool calls and usage.
@@ -74,9 +71,8 @@ func (p *Provider) chatStreamResponses(ctx context.Context, req provider.LLMRequ
 		var failErr error
 		var failUsage *provider.Usage
 
-		// Per-event handler, factored as a closure so the probed first
-		// event and the rest of the stream go through the same branches.
-		handleEvent := func(ev responses.ResponseStreamEventUnion) {
+		for {
+			ev := stream.Current()
 			switch ev.Type {
 			case eventTypeOutputTextDelta:
 				if d := ev.Delta; d != "" {
@@ -107,13 +103,10 @@ func (p *Provider) chatStreamResponses(ctx context.Context, req provider.LLMRequ
 			case eventTypeError:
 				failErr = fmt.Errorf("openai responses stream: error event: %s (code %s)", ev.Message, ev.Code)
 			}
-		}
 
-		if pendingEvent != nil {
-			handleEvent(*pendingEvent)
-		}
-		for stream.Next() {
-			handleEvent(stream.Current())
+			if finalResp != nil || failErr != nil || !stream.Next() {
+				break
+			}
 		}
 
 		// Deltas are the incremental source of truth for content (same as
@@ -137,16 +130,12 @@ func (p *Provider) chatStreamResponses(ctx context.Context, req provider.LLMRequ
 				final.Usage = failUsage
 			}
 		}
-		// Surface stream errors (HTTP failures mid-stream, malformed SSE,
-		// connection drops, server "error" frames). Pre-content failures
-		// were already handled by the synchronous probe above. No vLLM
-		// SSE-comment tolerance here: this path only ever talks to the
-		// real api.openai.com.
 		if err := stream.Err(); err != nil {
 			final.Error = fmt.Errorf("openai responses stream: %w", err)
+		} else if finalResp == nil && failErr == nil {
+			final.Error = fmt.Errorf("openai responses stream: missing terminal event: %w", io.ErrUnexpectedEOF)
 		}
-		// Provenance lives on the final chunk too — same place Usage is
-		// set, which is where the loop attributes cost.
+
 		final.ProviderID = p.providerID
 		final.ModelID = model
 		final.APIKeySuffix = keySuffix
